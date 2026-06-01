@@ -3,6 +3,8 @@
 .kotlin/
 build/
 */build/
+node_modules/
+third_party/Online3DViewer/node_modules/
 
 # Local machine configuration
 local.properties

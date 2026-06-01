@@ -24,9 +24,12 @@ import androidx.webkit.WebViewAssetLoader
 import com.freecadviewer.file.CachedFreeCadFile
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
 
 private const val LocalAssetHost = "appassets.androidplatform.net"
 private const val ViewerAssetUrl = "https://$LocalAssetHost/assets/viewer/index.html"
+private const val SelectedFileUrl = "https://$LocalAssetHost/selected-file/model.fcstd"
 private const val BridgeName = "FreeCadViewer"
 private const val LogTag = "FreeCadViewerWebView"
 
@@ -66,6 +69,10 @@ fun ViewerScreen(
                             "/assets/",
                             WebViewAssetLoader.AssetsPathHandler(context)
                         )
+                        .addPathHandler(
+                            "/selected-file/",
+                            SelectedFreeCadFilePathHandler(selectedFile)
+                        )
                         .build()
 
                     WebView(context).apply {
@@ -80,7 +87,7 @@ fun ViewerScreen(
                         ViewerBridge(selectedFile),
                         BridgeName
                     )
-                    if (!webView.url.toUriOrNull().isLocalAssetUrl()) {
+                    if (!webView.url.toUriOrNull().isAllowedLocalUrl()) {
                         webView.loadUrl(ViewerAssetUrl)
                     }
                 }
@@ -124,7 +131,7 @@ private class OfflineOnlyWebViewClient(
         request: WebResourceRequest
     ): Boolean {
         val uri = request.url
-        if (uri.isLocalAssetUrl()) return false
+        if (uri.isAllowedLocalUrl()) return false
 
         Log.w(LogTag, "Blocked external navigation: $uri")
         return true
@@ -135,7 +142,7 @@ private class OfflineOnlyWebViewClient(
         request: WebResourceRequest
     ): WebResourceResponse? {
         val uri = request.url
-        if (uri.isLocalAssetUrl()) {
+        if (uri.isAllowedLocalUrl()) {
             return assetLoader.shouldInterceptRequest(uri)
         }
 
@@ -164,17 +171,43 @@ private class ViewerBridge(
         return JSONObject()
             .put("available", true)
             .put("displayName", file.originalDisplayName)
-            .put("cachedPath", file.cachedPath)
+            .put("localUrl", SelectedFileUrl)
             .put("sizeBytes", file.sizeBytes)
             .toString()
     }
 }
 
-private fun Uri?.isLocalAssetUrl(): Boolean {
+private class SelectedFreeCadFilePathHandler(
+    private val selectedFile: CachedFreeCadFile?
+) : WebViewAssetLoader.PathHandler {
+    override fun handle(path: String): WebResourceResponse? {
+        if (path != "model.fcstd") {
+            Log.w(LogTag, "Blocked unknown selected-file request: $path")
+            return null
+        }
+
+        val file = selectedFile?.let { File(it.cachedPath) }
+        if (file == null || !file.isFile) {
+            Log.w(LogTag, "Selected .FCStd file is unavailable in private cache")
+            return null
+        }
+
+        return WebResourceResponse(
+            "application/octet-stream",
+            null,
+            FileInputStream(file)
+        )
+    }
+}
+
+private fun Uri?.isAllowedLocalUrl(): Boolean {
     return this != null &&
         scheme == "https" &&
         host == LocalAssetHost &&
-        path?.startsWith("/assets/viewer/") == true
+        (
+            path?.startsWith("/assets/viewer/") == true ||
+                path == "/selected-file/model.fcstd"
+            )
 }
 
 private fun String?.toUriOrNull(): Uri? {

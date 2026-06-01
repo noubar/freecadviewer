@@ -1,0 +1,39 @@
+.offline_title {
+  color: var(--ov_logo_text_color);
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 12px 16px;
+}
+
+.offline_intro {
+  margin: 0 auto;
+  max-width: 680px;
+  padding: 64px 24px 24px;
+  text-align: center;
+}
+
+.offline_intro .status {
+  color: var(--ov_button_color);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  margin: 0 0 14px;
+  text-transform: uppercase;
+}
+
+.offline_intro h1 {
+  font-size: 34px;
+  line-height: 1.15;
+  margin: 0 0 16px;
+}
+
+.offline_intro p {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.intro_logo,
+.intro_formats {
+  display: none;
+}

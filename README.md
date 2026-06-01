@@ -53,8 +53,77 @@ Accepted files are read locally through `ContentResolver` and copied into app-pr
 
 The MVP maximum file size is currently 100 MB. Empty files, files that cannot be opened, copy failures, unsupported extensions, and files over the limit all show readable errors.
 
-The bundled placeholder viewer loads from:
+## Bundled Viewer
+
+Online3DViewer is vendored under:
+
+```text
+third_party/Online3DViewer
+```
+
+The Android app remains the main project. Online3DViewer is used only as bundled local WebView assets inside the APK. Runtime assets live under:
 
 ```text
 app/src/main/assets/viewer/index.html
 ```
+
+The viewer is loaded through AndroidX WebKit `WebViewAssetLoader` from the local HTTPS-style origin:
+
+```text
+https://appassets.androidplatform.net/assets/viewer/index.html
+```
+
+The app does not load viewer scripts, CSS, fonts, workers, WASM, models, analytics, telemetry, Google Fonts, or CDN assets at runtime.
+
+## Updating Online3DViewer
+
+1. Replace or update `third_party/Online3DViewer` from the official repository.
+2. Record the exact upstream commit in `THIRD_PARTY_NOTICES.md`.
+3. Reapply the local offline patch:
+   - `occt-import-js` must load from `https://appassets.androidplatform.net/assets/viewer/libs/occt-import-js/`.
+   - Optional external runtime library loading must stay disabled for non-MVP formats.
+   - Remote sharing/CDN references must stay removed from bundled runtime assets.
+4. Install dependencies and build the website bundle:
+
+```powershell
+cd third_party\Online3DViewer
+npm ci
+npm install occt-import-js@0.0.22 --no-save
+npm run build_website
+```
+
+5. Copy runtime assets into the Android app:
+
+```powershell
+cd ..\..
+Remove-Item app\src\main\assets\viewer\* -Recurse -Force
+Copy-Item third_party\Online3DViewer\build\website\* app\src\main\assets\viewer\ -Recurse
+New-Item -ItemType Directory -Force app\src\main\assets\viewer\libs\occt-import-js
+Copy-Item third_party\Online3DViewer\node_modules\occt-import-js\dist\* app\src\main\assets\viewer\libs\occt-import-js\ -Recurse
+New-Item -ItemType Directory -Force app\src\main\assets\viewer\assets\envmaps
+Copy-Item third_party\Online3DViewer\website\assets\envmaps\* app\src\main\assets\viewer\assets\envmaps\ -Recurse
+```
+
+6. Restore the app-specific files if the copy removed them:
+   - `app/src/main/assets/viewer/index.html`
+   - `app/src/main/assets/viewer/offline-freecad-viewer.js`
+   - `app/src/main/assets/viewer/offline-freecad-viewer.css`
+
+## Verifying Offline Assets
+
+Scan bundled viewer assets for external runtime URLs:
+
+```powershell
+rg -n "cdn|google|analytics|telemetry|https?://" app\src\main\assets\viewer
+```
+
+Expected findings should be limited to local app asset URLs, data URI metadata, SVG XML namespaces, or license/comment text. There must be no CDN script/style/font references and no remote runtime asset references.
+
+Build and verify the Android manifest:
+
+```powershell
+.\gradlew.bat assembleDebug
+Select-String -Path app\src\main\AndroidManifest.xml -Pattern 'INTERNET|ACCESS_NETWORK_STATE|READ_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE'
+```
+
+The manifest scan should return no matches.

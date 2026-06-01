@@ -13,7 +13,9 @@ Initial manual checks:
 - Confirm empty `.FCStd` files show a readable error.
 - Confirm the viewer screen opens.
 - Confirm the viewer screen shows the selected file copied to private cache.
-- Confirm the WebView displays `Offline Viewer Loaded`.
-- Confirm the WebView displays `Waiting for .FCStd file...`.
+- Confirm the WebView loads the bundled Online3DViewer UI from local app assets.
+- Confirm a selected `.FCStd` file is requested through `https://appassets.androidplatform.net/selected-file/model.fcstd`.
+- Confirm external URL attempts are blocked in logcat with the `FreeCadViewerWebView` tag.
+- Confirm no CDN references are present with `rg -n "cdn|jsdelivr|unpkg|googleapis|gstatic|googletag|analytics|telemetry" app\src\main\assets\viewer`.
 - Confirm `AndroidManifest.xml` has no `INTERNET` permission.
 - Confirm `AndroidManifest.xml` has no `ACCESS_NETWORK_STATE` permission.
