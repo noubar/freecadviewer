@@ -8,7 +8,10 @@ FreeCAD Viewer is designed as a 100% offline MVP.
 - The app does not include analytics.
 - The app does not include ads or tracking SDKs.
 - The app does not require accounts or login.
-- Temporary files are local only.
+- Temporary copied files are stored only inside this app's private storage.
+- Temporary files can be cleared from the Privacy screen.
+- Old temporary `.FCStd` copies are automatically deleted after 7 days.
+- The original files selected through Android's file picker are never modified or deleted by the app.
 
 The Android manifest must not contain:
 

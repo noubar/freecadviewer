@@ -9,9 +9,10 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.Locale
-import java.util.UUID
 
-class FilePickerManager {
+class FilePickerManager(
+    private val cacheManager: FreeCadCacheManager = FreeCadCacheManager()
+) {
     companion object {
         const val MaxFreeCadFileSizeBytes: Long = 100L * 1024L * 1024L
     }
@@ -43,12 +44,9 @@ class FilePickerManager {
             if (size > maxFileSizeBytes) return FileSelectionResult.FileTooLarge(maxFileSizeBytes)
         }
 
-        val viewerCacheDir = File(cacheDir, "freecad-viewer").apply {
-            if (!exists() && !mkdirs()) {
-                return FileSelectionResult.CopyFailed
-            }
-        }
-        val cachedFile = File(viewerCacheDir, "freecad-${UUID.randomUUID()}.fcstd")
+        cacheManager.deleteOldCachedFiles(cacheDir)
+        val cachedFile = cacheManager.createCacheFile(cacheDir)
+            ?: return FileSelectionResult.CopyFailed
 
         try {
             val bytesCopied = contentResolver.openInputStream(uri)?.use { input ->
@@ -80,7 +78,7 @@ class FilePickerManager {
             return FileSelectionResult.Success(
                 CachedFreeCadFile(
                     originalDisplayName = displayName,
-                    cachedPath = cachedFile.absolutePath,
+                    cachedFileName = cachedFile.name,
                     sizeBytes = bytesCopied
                 )
             )
@@ -124,7 +122,7 @@ class FilePickerManager {
 
 data class CachedFreeCadFile(
     val originalDisplayName: String,
-    val cachedPath: String,
+    val cachedFileName: String,
     val sizeBytes: Long
 )
 

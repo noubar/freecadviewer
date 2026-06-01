@@ -22,6 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import com.freecadviewer.BuildConfig
 import com.freecadviewer.file.CachedFreeCadFile
+import com.freecadviewer.file.FreeCadCacheManager
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -54,7 +55,10 @@ fun ViewerScreen(
                     )
                     .addPathHandler(
                         "/selected-file/",
-                        SelectedFreeCadFilePathHandler(selectedFile)
+                        SelectedFreeCadFilePathHandler(
+                            cacheDir = context.cacheDir,
+                            selectedFile = selectedFile
+                        )
                     )
                     .build()
 
@@ -197,15 +201,18 @@ private class ViewerBridge(
 }
 
 private class SelectedFreeCadFilePathHandler(
+    private val cacheDir: File,
     private val selectedFile: CachedFreeCadFile?
 ) : WebViewAssetLoader.PathHandler {
+    private val cacheManager = FreeCadCacheManager()
+
     override fun handle(path: String): WebResourceResponse? {
         if (path.trimStart('/') != "model.fcstd") {
             debugWarn("Blocked unknown selected-file request: $path")
             return null
         }
 
-        val file = selectedFile?.let { File(it.cachedPath) }
+        val file = selectedFile?.let { cacheManager.cachedFile(cacheDir, it.cachedFileName) }
         if (file == null || !file.isFile) {
             debugWarn("Selected .FCStd file is unavailable in private cache")
             return null

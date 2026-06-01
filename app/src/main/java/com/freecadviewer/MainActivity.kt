@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,9 +14,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import com.freecadviewer.file.CacheDeletionResult
 import com.freecadviewer.file.CachedFreeCadFile
 import com.freecadviewer.file.FilePickerManager
 import com.freecadviewer.file.FileSelectionResult
+import com.freecadviewer.file.FreeCadCacheManager
 import com.freecadviewer.ui.HomeScreen
 import com.freecadviewer.ui.PrivacyScreen
 import com.freecadviewer.ui.ViewerScreen
@@ -44,9 +47,45 @@ fun FreeCadViewerApp() {
     var selectedFile by remember { mutableStateOf<CachedFreeCadFile?>(null) }
     var isOpeningFile by remember { mutableStateOf(false) }
     var fileError by remember { mutableStateOf<String?>(null) }
+    var cacheSizeText by remember { mutableStateOf("0 B") }
+    var cacheMessage by remember { mutableStateOf<String?>(null) }
+    var isClearingCache by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val filePicker = remember { FilePickerManager() }
+    val cacheManager = remember { FreeCadCacheManager() }
+    val filePicker = remember { FilePickerManager(cacheManager) }
+
+    fun refreshCacheSize() {
+        coroutineScope.launch {
+            val sizeBytes = withContext(Dispatchers.IO) {
+                cacheManager.cacheSizeBytes(context.cacheDir)
+            }
+            cacheSizeText = formatBytes(sizeBytes)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            cacheManager.deleteOldCachedFiles(context.cacheDir)
+        }
+        cacheSizeText = formatBytes(
+            withContext(Dispatchers.IO) {
+                cacheManager.cacheSizeBytes(context.cacheDir)
+            }
+        )
+    }
+
+    LaunchedEffect(screen) {
+        if (screen == Screen.Privacy) {
+            cacheMessage = null
+            cacheSizeText = formatBytes(
+                withContext(Dispatchers.IO) {
+                    cacheManager.cacheSizeBytes(context.cacheDir)
+                }
+            )
+        }
+    }
+
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -70,6 +109,7 @@ fun FreeCadViewerApp() {
             when (result) {
                 is FileSelectionResult.Success -> {
                     selectedFile = result.file
+                    refreshCacheSize()
                     screen = Screen.Viewer
                 }
 
@@ -108,7 +148,30 @@ fun FreeCadViewerApp() {
             onOpenPrivacy = { screen = Screen.Privacy }
         )
 
-        Screen.Privacy -> PrivacyScreen(onBack = { screen = Screen.Home })
+        Screen.Privacy -> PrivacyScreen(
+            cacheSizeText = cacheSizeText,
+            isClearingCache = isClearingCache,
+            cacheMessage = cacheMessage,
+            onClearTemporaryFiles = {
+                isClearingCache = true
+                cacheMessage = null
+                coroutineScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        cacheManager.clearTemporaryFiles(context.cacheDir)
+                    }
+
+                    selectedFile = null
+                    cacheSizeText = formatBytes(
+                        withContext(Dispatchers.IO) {
+                            cacheManager.cacheSizeBytes(context.cacheDir)
+                        }
+                    )
+                    cacheMessage = result.toUserMessage()
+                    isClearingCache = false
+                }
+            },
+            onBack = { screen = Screen.Home }
+        )
 
         Screen.Viewer -> ViewerScreen(
             selectedFile = selectedFile,
@@ -121,4 +184,30 @@ fun FreeCadViewerApp() {
 @Composable
 private fun AppPreview() {
     FreeCadViewerApp()
+}
+
+private fun CacheDeletionResult.toUserMessage(): String {
+    return if (hasFailures) {
+        "Some temporary files could not be deleted. You can try again later."
+    } else if (deletedFiles == 0) {
+        "No temporary files to clear."
+    } else {
+        "Cleared $deletedFiles temporary file(s), freeing ${formatBytes(deletedBytes)}."
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    val units = listOf("B", "KB", "MB", "GB")
+    var value = bytes.toDouble()
+    var unitIndex = 0
+    while (value >= 1024.0 && unitIndex < units.lastIndex) {
+        value /= 1024.0
+        unitIndex += 1
+    }
+
+    return if (unitIndex == 0) {
+        "${bytes.coerceAtLeast(0L)} ${units[unitIndex]}"
+    } else {
+        String.format(java.util.Locale.US, "%.1f %s", value, units[unitIndex])
+    }
 }

@@ -69,7 +69,7 @@ The `Open .FCStd File` button uses Android Storage Access Framework with `ACTION
 
 After the user selects a document, the app validates the filename extension and accepts only `.fcstd` / `.FCStd` for this MVP. Unsupported files remain on the home screen and show a friendly error.
 
-Accepted files are read locally through `ContentResolver` and copied into app-private cache storage using a generated safe filename. The original document is not uploaded, shared, or sent anywhere. The viewer screen receives a safe private-cache reference and exposes only that selected file to the WebView at:
+Accepted files are read locally through `ContentResolver` and copied into app-private cache storage using a generated safe filename. The original document is not uploaded, shared, modified, or deleted. The viewer screen receives a generated cache filename, not the original file path, and exposes only that selected file to the WebView at:
 
 ```text
 https://appassets.androidplatform.net/selected-file/model.fcstd
@@ -78,6 +78,8 @@ https://appassets.androidplatform.net/selected-file/model.fcstd
 The WebView cannot browse arbitrary local files. It can load only the bundled viewer assets and the one selected cached `.FCStd` file.
 
 The MVP maximum file size is currently 100 MB. Empty files, files that cannot be opened, copy failures, unsupported extensions, and files over the limit all show readable errors.
+
+Temporary `.FCStd` copies older than 7 days are deleted automatically. The Privacy screen shows the current temporary file cache size and includes a `Clear temporary files` button.
 
 ## Bundled Viewer
 
