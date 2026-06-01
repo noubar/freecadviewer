@@ -46,3 +46,10 @@ p {
   line-height: 1.5;
   margin: 0;
 }
+
+.file-summary {
+  color: #4b5563;
+  font-size: 0.95rem;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
