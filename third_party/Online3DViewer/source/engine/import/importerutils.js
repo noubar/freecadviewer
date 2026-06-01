@@ -112,21 +112,8 @@ export function CreateOcctWorker (worker)
 		}
 
 		let baseUrl = 'https://appassets.androidplatform.net/assets/viewer/libs/occt-import-js/';
-		fetch (baseUrl + 'occt-import-js-worker.js')
-			.then ((response) => {
-				if (!response.ok) {
-					return reject ();
-				}
-				return response.text ();
-			})
-			.then ((workerScript) => {
-				workerScript = workerScript.replace ('occt-import-js.js', baseUrl + 'occt-import-js.js');
-				workerScript = workerScript.replace ('return path', 'return \'' + baseUrl + 'occt-import-js.wasm\'');
-				let blob = new Blob ([workerScript], { type : 'text/javascript' });
-				occtWorkerUrl = URL.createObjectURL (blob);
-				return resolve (new Worker (occtWorkerUrl));
-			})
-			.catch (reject);
+		occtWorkerUrl = baseUrl + 'occt-import-js-worker.js';
+		resolve (new Worker (occtWorkerUrl));
 	});
 }
 

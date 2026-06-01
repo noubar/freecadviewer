@@ -301,6 +301,13 @@ export class Website
         this.navigator.FillTree (importResult);
         this.sidebar.UpdateControlsVisibility ();
         this.FitModelToWindow (true);
+        HandleEvent ('offline_model_geometry', GetFileExtension (importResult.mainFile), {
+            mesh_count : this.model.MeshCount (),
+            mesh_instance_count : this.model.MeshInstanceCount (),
+            vertex_count : this.model.VertexCount (),
+            triangle_count : this.model.TriangleCount (),
+            line_count : this.model.LineCount ()
+        });
     }
 
     OnModelClicked (button, mouseCoordinates)

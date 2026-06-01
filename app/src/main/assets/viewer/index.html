@@ -4,57 +4,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, user-scalable=no">
     <title>Offline FreeCAD Viewer</title>
-    <link rel="stylesheet" href="./o3dv.website.min.css">
+    <link rel="icon" type="image/x-icon" href="./assets/images/3dviewer_net_favicon.ico">
     <link rel="stylesheet" href="./offline-freecad-viewer.css">
-    <script src="./o3dv.website.min.js"></script>
+    <script src="./o3dv.min.js"></script>
     <script src="./offline-freecad-viewer.js"></script>
-    <script>
-      OV.SetWebsiteEventHandler(function (eventName, eventLabel, eventParams) {
-        console.log({
-          eventName: eventName,
-          eventLabel: eventLabel,
-          eventParams: eventParams
-        });
-      });
-      OV.StartWebsite();
-    </script>
   </head>
   <body>
-    <input type="file" id="open_file" style="display:none" accept=".fcstd,.FCStd">
-    <div class="header" id="header">
-      <div class="title">
-        <div class="title_left">
-          <span class="offline_title">Offline FreeCAD Viewer</span>
-        </div>
-        <div class="title_right" id="header_buttons"></div>
-        <div class="main_file_name only_full_width" id="main_file_name"></div>
-      </div>
-      <div class="toolbar" id="toolbar"></div>
-    </div>
-    <div class="main" id="main">
-      <div class="main_left_container only_full_width" id="main_left_container">
-        <div class="main_navigator ov_panel_set_container" id="main_navigator"></div>
-        <div class="main_splitter" id="main_navigator_splitter"></div>
-      </div>
-      <div class="main_viewer" id="main_viewer"></div>
-      <div class="main_right_container only_full_width" id="main_right_container">
-        <div class="main_splitter" id="main_sidebar_splitter"></div>
-        <div class="main_sidebar ov_panel_set_right_container" id="main_sidebar"></div>
-      </div>
-    </div>
-    <div class="intro ov_thin_scrollbar" id="intro">
-      <div class="intro_content" id="intro_content">
-        <div class="offline_intro">
-          <p class="status">Offline Viewer Loaded</p>
-          <h1>Waiting for .FCStd file...</h1>
-          <p id="selected-file">Select a local FreeCAD file from the Android app.</p>
-        </div>
-        <div class="intro_logo" aria-hidden="true"></div>
-        <div class="intro_formats" aria-hidden="true">
-          <div class="intro_formats_title" id="intro_formats_title"></div>
-          <div class="intro_file_formats"></div>
-        </div>
-      </div>
+    <div class="viewer_host" id="viewer-host"></div>
+    <div class="offline_overlay" id="offline-overlay">
+      <p class="status" id="offline-overlay-status">Offline Viewer Loaded</p>
+      <h1 id="offline-overlay-title">Waiting for .FCStd file...</h1>
+      <p id="offline-overlay-details">Select a local FreeCAD file from the Android app.</p>
     </div>
   </body>
 </html>

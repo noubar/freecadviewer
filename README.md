@@ -49,7 +49,13 @@ The `Open .FCStd File` button uses Android Storage Access Framework with `ACTION
 
 After the user selects a document, the app validates the filename extension and accepts only `.fcstd` / `.FCStd` for this MVP. Unsupported files remain on the home screen and show a friendly error.
 
-Accepted files are read locally through `ContentResolver` and copied into app-private cache storage using a generated safe filename. The original document is not uploaded, shared, or sent anywhere. The viewer screen receives the private cached file reference and loads the bundled local WebView asset from `app/src/main/assets/viewer/index.html`.
+Accepted files are read locally through `ContentResolver` and copied into app-private cache storage using a generated safe filename. The original document is not uploaded, shared, or sent anywhere. The viewer screen receives a safe private-cache reference and exposes only that selected file to the WebView at:
+
+```text
+https://appassets.androidplatform.net/selected-file/model.fcstd
+```
+
+The WebView cannot browse arbitrary local files. It can load only the bundled viewer assets and the one selected cached `.FCStd` file.
 
 The MVP maximum file size is currently 100 MB. Empty files, files that cannot be opened, copy failures, unsupported extensions, and files over the limit all show readable errors.
 
@@ -61,7 +67,7 @@ Online3DViewer is vendored under:
 third_party/Online3DViewer
 ```
 
-The Android app remains the main project. Online3DViewer is used only as bundled local WebView assets inside the APK. Runtime assets live under:
+The Android app remains the main project. Online3DViewer is used only as bundled local WebView assets inside the APK. The native Android file picker still accepts only FreeCAD `.FCStd` files for the MVP.
 
 ```text
 app/src/main/assets/viewer/index.html
@@ -108,6 +114,7 @@ Copy-Item third_party\Online3DViewer\website\assets\envmaps\* app\src\main\asset
    - `app/src/main/assets/viewer/index.html`
    - `app/src/main/assets/viewer/offline-freecad-viewer.js`
    - `app/src/main/assets/viewer/offline-freecad-viewer.css`
+7. Patch `app/src/main/assets/viewer/libs/occt-import-js/occt-import-js-worker.js` so `importScripts` and `locateFile` use the local app asset origin.
 
 ## Verifying Offline Assets
 

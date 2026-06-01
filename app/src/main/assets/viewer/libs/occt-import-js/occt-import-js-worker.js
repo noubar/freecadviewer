@@ -1,10 +1,12 @@
-importScripts ('occt-import-js.js');
+const baseUrl = 'https://appassets.androidplatform.net/assets/viewer/libs/occt-import-js/';
+
+importScripts (baseUrl + 'occt-import-js.js');
 
 onmessage = async function (ev)
 {
 	let modulOverrides = {
 		locateFile: function (path) {
-			return path;
+			return baseUrl + path;
 		}
 	};
 	let occt = await occtimportjs (modulOverrides);
