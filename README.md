@@ -43,6 +43,26 @@ app/build/outputs/apk/debug/app-debug.apk
 
 The app does not declare `INTERNET` or `ACCESS_NETWORK_STATE` permissions. It does not include Firebase, analytics, crash reporting, ads, tracking, account login, or remote config.
 
+## Offline Privacy Verification
+
+Run the automated offline/privacy gate with:
+
+```sh
+./gradlew verifyOfflinePrivacy
+```
+
+On Windows:
+
+```powershell
+.\gradlew.bat verifyOfflinePrivacy
+```
+
+The task checks the source manifest and merged debug manifest for forbidden network or broad-storage permissions, including `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_NETWORK_STATE`, `MANAGE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE`, and `WRITE_EXTERNAL_STORAGE`.
+
+It also scans app source and bundled viewer assets for obvious remote runtime URLs and tracking references such as Firebase, Crashlytics, Sentry, AdMob, Google Analytics, DoubleClick, Google Tag Manager, Facebook tracking, Mixpanel, Amplitude, and Segment analytics identifiers. The local AndroidX WebViewAssetLoader origin is allowlisted.
+
+The report prints `PASS` or `FAIL` and includes file paths and line numbers for failures where possible. `assembleDebug` depends on this check, so debug builds fail if a forbidden permission or remote script reference is added.
+
 ## Local File Opening
 
 The `Open .FCStd File` button uses Android Storage Access Framework with `ACTION_OPEN_DOCUMENT`. The app asks the system picker for `application/octet-stream` and `*/*` because FreeCAD `.FCStd` files do not always have a registered MIME type.
