@@ -7,18 +7,48 @@ import android.webkit.JavascriptInterface
 import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.Alignment
 import androidx.webkit.WebViewAssetLoader
 import com.freecadviewer.BuildConfig
 import com.freecadviewer.file.CachedFreeCadFile
@@ -37,50 +67,214 @@ private const val LogTag = "FreeCadViewerWebView"
 @Composable
 fun ViewerScreen(
     selectedFile: CachedFreeCadFile?,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenAnotherFile: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    var isLoading by remember(selectedFile?.cachedFileName) { mutableStateOf(selectedFile != null) }
+    var loadError by remember(selectedFile?.cachedFileName) { mutableStateOf<String?>(null) }
+    var retryCount by remember { mutableIntStateOf(0) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                val assetLoader = WebViewAssetLoader.Builder()
-                    .addPathHandler(
-                        "/assets/",
-                        WebViewAssetLoader.AssetsPathHandler(context)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (selectedFile == null) {
+                    ViewerErrorState(
+                        title = "No .FCStd file selected",
+                        details = "Open a local FreeCAD file to start the offline viewer.",
+                        onRetry = onOpenAnotherFile,
+                        retryLabel = "Open .FCStd File"
                     )
-                    .addPathHandler(
-                        "/selected-file/",
-                        SelectedFreeCadFilePathHandler(
-                            cacheDir = context.cacheDir,
-                            selectedFile = selectedFile
-                        )
+                } else if (loadError != null) {
+                    ViewerErrorState(
+                        title = "Could not load viewer",
+                        details = loadError ?: "",
+                        onRetry = {
+                            onRetry()
+                            loadError = null
+                            isLoading = true
+                            retryCount += 1
+                        },
+                        retryLabel = "Retry"
                     )
-                    .build()
+                } else {
+                    key(selectedFile.cachedFileName, retryCount) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                val assetLoader = WebViewAssetLoader.Builder()
+                                    .addPathHandler(
+                                        "/assets/",
+                                        WebViewAssetLoader.AssetsPathHandler(context)
+                                    )
+                                    .addPathHandler(
+                                        "/selected-file/",
+                                        SelectedFreeCadFilePathHandler(
+                                            cacheDir = context.cacheDir,
+                                            selectedFile = selectedFile
+                                        )
+                                    )
+                                    .build()
 
-                WebView(context).apply {
-                    debugLog("Loading bundled viewer: $ViewerAssetUrl")
-                    configureOfflineViewerWebView(selectedFile)
-                    webViewClient = OfflineOnlyWebViewClient(assetLoader)
-                    webChromeClient = OfflineViewerChromeClient()
-                    loadUrl(ViewerAssetUrl)
-                }
-            },
-            update = { webView ->
-                webView.removeJavascriptInterface(BridgeName)
-                webView.addJavascriptInterface(
-                    ViewerBridge(selectedFile),
-                    BridgeName
-                )
-                if (!webView.url.toUriOrNull().isAllowedLocalUrl()) {
-                    webView.loadUrl(ViewerAssetUrl)
+                                WebView(context).apply {
+                                    debugLog("Loading bundled viewer: $ViewerAssetUrl")
+                                    configureOfflineViewerWebView(selectedFile)
+                                    webViewClient = OfflineOnlyWebViewClient(
+                                        assetLoader = assetLoader,
+                                        onPageReady = { isLoading = false },
+                                        onViewerLoadFailed = { message ->
+                                            isLoading = false
+                                            loadError = message
+                                        }
+                                    )
+                                    webChromeClient = OfflineViewerChromeClient()
+                                    loadUrl(ViewerAssetUrl)
+                                }
+                            },
+                            update = { webView ->
+                                webView.removeJavascriptInterface(BridgeName)
+                                webView.addJavascriptInterface(
+                                    ViewerBridge(selectedFile),
+                                    BridgeName
+                                )
+                                if (!webView.url.toUriOrNull().isAllowedLocalUrl()) {
+                                    isLoading = true
+                                    webView.loadUrl(ViewerAssetUrl)
+                                }
+                            }
+                        )
+                    }
                 }
             }
+            ViewerTopBar(
+                modifier = Modifier.align(Alignment.TopCenter),
+                fileName = selectedFile?.originalDisplayName ?: "No .FCStd file selected",
+                isLoading = isLoading,
+                onBack = onBack,
+                onOpenAnotherFile = onOpenAnotherFile
+            )
+        }
+    }
+}
+
+@Composable
+private fun ViewerTopBar(
+    modifier: Modifier = Modifier,
+    fileName: String,
+    isLoading: Boolean,
+    onBack: () -> Unit,
+    onOpenAnotherFile: () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextButton(
+                    modifier = Modifier.size(36.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    onClick = onBack
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back"
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = fileName,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                TextButton(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .widthIn(min = 56.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.textButtonColors(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent
+                    ),
+                    onClick = onOpenAnotherFile
+                ) {
+                    Text(
+                        text = "Open",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ViewerErrorState(
+    title: String,
+    details: String,
+    onRetry: () -> Unit,
+    retryLabel: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.error
         )
+        Text(
+            modifier = Modifier.padding(top = 12.dp),
+            text = details,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.74f)
+        )
+        Text(
+            modifier = Modifier.padding(top = 12.dp),
+            text = "Some FreeCAD features may not be supported in this offline viewer.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.62f)
+        )
+        Button(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(top = 24.dp),
+            onClick = onRetry
+        ) {
+            Text(retryLabel)
+        }
     }
 }
 
@@ -125,10 +319,23 @@ private class OfflineViewerChromeClient : WebChromeClient() {
 }
 
 private class OfflineOnlyWebViewClient(
-    private val assetLoader: WebViewAssetLoader
+    private val assetLoader: WebViewAssetLoader,
+    private val onPageReady: () -> Unit,
+    private val onViewerLoadFailed: (String) -> Unit
 ) : WebViewClient() {
     override fun onPageFinished(view: WebView, url: String) {
         debugLog("Viewer page finished: $url")
+        onPageReady()
+    }
+
+    override fun onReceivedError(
+        view: WebView,
+        request: WebResourceRequest,
+        error: WebResourceError
+    ) {
+        if (request.isForMainFrame) {
+            onViewerLoadFailed("The bundled local viewer page could not be opened.")
+        }
     }
 
     override fun shouldOverrideUrlLoading(
@@ -164,6 +371,7 @@ private class OfflineOnlyWebViewClient(
             "WebView renderer stopped. didCrash=${detail.didCrash()}, " +
                 "priority=${detail.rendererPriorityAtExit()}"
         )
+        onViewerLoadFailed("The local viewer process stopped. Try loading the file again.")
         view.destroy()
         return true
     }

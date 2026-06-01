@@ -5,6 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +23,8 @@ import com.freecadviewer.file.CachedFreeCadFile
 import com.freecadviewer.file.FilePickerManager
 import com.freecadviewer.file.FileSelectionResult
 import com.freecadviewer.file.FreeCadCacheManager
+import com.freecadviewer.file.RecentFileStore
+import com.freecadviewer.file.RecentFreeCadFile
 import com.freecadviewer.ui.HomeScreen
 import com.freecadviewer.ui.PrivacyScreen
 import com.freecadviewer.ui.ViewerScreen
@@ -30,9 +36,41 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            FreeCadViewerApp()
+            FreeCadViewerTheme {
+                FreeCadViewerApp()
+            }
         }
     }
+}
+
+private val LightColors = lightColorScheme(
+    primary = androidx.compose.ui.graphics.Color(0xFF1F5F7A),
+    onPrimary = androidx.compose.ui.graphics.Color.White,
+    secondary = androidx.compose.ui.graphics.Color(0xFF455A64),
+    background = androidx.compose.ui.graphics.Color(0xFFF7F9FA),
+    surface = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE7EEF2),
+    outline = androidx.compose.ui.graphics.Color(0xFFB8C4CC),
+    error = androidx.compose.ui.graphics.Color(0xFFB42318)
+)
+
+private val DarkColors = darkColorScheme(
+    primary = androidx.compose.ui.graphics.Color(0xFF7DB7D0),
+    onPrimary = androidx.compose.ui.graphics.Color(0xFF082A36),
+    secondary = androidx.compose.ui.graphics.Color(0xFFA7C2CD),
+    background = androidx.compose.ui.graphics.Color(0xFF101418),
+    surface = androidx.compose.ui.graphics.Color(0xFF171D21),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF243039),
+    outline = androidx.compose.ui.graphics.Color(0xFF52636D),
+    error = androidx.compose.ui.graphics.Color(0xFFFFB4AB)
+)
+
+@Composable
+private fun FreeCadViewerTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        content = content
+    )
 }
 
 private enum class Screen {
@@ -50,10 +88,12 @@ fun FreeCadViewerApp() {
     var cacheSizeText by remember { mutableStateOf("0 B") }
     var cacheMessage by remember { mutableStateOf<String?>(null) }
     var isClearingCache by remember { mutableStateOf(false) }
+    var recentFiles by remember { mutableStateOf<List<RecentFreeCadFile>>(emptyList()) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val cacheManager = remember { FreeCadCacheManager() }
     val filePicker = remember { FilePickerManager(cacheManager) }
+    val recentFileStore = remember(context) { RecentFileStore(context) }
 
     fun refreshCacheSize() {
         coroutineScope.launch {
@@ -67,6 +107,9 @@ fun FreeCadViewerApp() {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             cacheManager.deleteOldCachedFiles(context.cacheDir)
+        }
+        recentFiles = withContext(Dispatchers.IO) {
+            recentFileStore.pruneUnavailable(cacheManager, context.cacheDir)
         }
         cacheSizeText = formatBytes(
             withContext(Dispatchers.IO) {
@@ -109,6 +152,12 @@ fun FreeCadViewerApp() {
             when (result) {
                 is FileSelectionResult.Success -> {
                     selectedFile = result.file
+                    withContext(Dispatchers.IO) {
+                        recentFileStore.add(result.file)
+                    }
+                    recentFiles = withContext(Dispatchers.IO) {
+                        recentFileStore.pruneUnavailable(cacheManager, context.cacheDir)
+                    }
                     refreshCacheSize()
                     screen = Screen.Viewer
                 }
@@ -140,10 +189,37 @@ fun FreeCadViewerApp() {
         Screen.Home -> HomeScreen(
             isOpeningFile = isOpeningFile,
             errorMessage = fileError,
+            recentFiles = recentFiles,
             onOpenFile = {
                 fileError = null
                 isOpeningFile = true
                 filePicker.openFreeCadFile(launcher)
+            },
+            onOpenRecentFile = { recentFile ->
+                fileError = null
+                coroutineScope.launch {
+                    val cachedFileExists = withContext(Dispatchers.IO) {
+                        cacheManager.cachedFile(context.cacheDir, recentFile.cachedFileName)?.isFile == true
+                    }
+                    if (cachedFileExists) {
+                        selectedFile = recentFile.toCachedFile()
+                        withContext(Dispatchers.IO) {
+                            recentFileStore.add(selectedFile!!)
+                        }
+                        recentFiles = withContext(Dispatchers.IO) {
+                            recentFileStore.pruneUnavailable(cacheManager, context.cacheDir)
+                        }
+                        screen = Screen.Viewer
+                    } else {
+                        withContext(Dispatchers.IO) {
+                            recentFileStore.remove(recentFile.cachedFileName)
+                        }
+                        recentFiles = withContext(Dispatchers.IO) {
+                            recentFileStore.pruneUnavailable(cacheManager, context.cacheDir)
+                        }
+                        fileError = "That temporary copy is no longer available. Open the .FCStd file again from local storage."
+                    }
+                }
             },
             onOpenPrivacy = { screen = Screen.Privacy }
         )
@@ -161,6 +237,10 @@ fun FreeCadViewerApp() {
                     }
 
                     selectedFile = null
+                    withContext(Dispatchers.IO) {
+                        recentFileStore.clear()
+                    }
+                    recentFiles = emptyList()
                     cacheSizeText = formatBytes(
                         withContext(Dispatchers.IO) {
                             cacheManager.cacheSizeBytes(context.cacheDir)
@@ -175,7 +255,15 @@ fun FreeCadViewerApp() {
 
         Screen.Viewer -> ViewerScreen(
             selectedFile = selectedFile,
-            onBack = { screen = Screen.Home }
+            onBack = { screen = Screen.Home },
+            onRetry = {
+                selectedFile = selectedFile?.copy()
+            },
+            onOpenAnotherFile = {
+                fileError = null
+                isOpeningFile = true
+                filePicker.openFreeCadFile(launcher)
+            }
         )
     }
 }
@@ -183,7 +271,9 @@ fun FreeCadViewerApp() {
 @Preview(showBackground = true)
 @Composable
 private fun AppPreview() {
-    FreeCadViewerApp()
+    FreeCadViewerTheme {
+        FreeCadViewerApp()
+    }
 }
 
 private fun CacheDeletionResult.toUserMessage(): String {
