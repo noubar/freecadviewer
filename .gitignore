@@ -1,0 +1,32 @@
+# Local Gradle state and build outputs
+.gradle/
+.kotlin/
+build/
+*/build/
+
+# Local machine configuration
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Android generated outputs
+captures/
+externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.aar
+output.json
+
+# Signing artifacts should be handled outside source control
+*.jks
+*.keystore
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
