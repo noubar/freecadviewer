@@ -6,6 +6,8 @@
         android:hardwareAccelerated="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
         android:label="FreeCAD Viewer"
         android:supportsRtl="true"
         android:theme="@style/Theme.FreeCADViewer">

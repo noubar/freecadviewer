@@ -44,7 +44,7 @@ class FreeCadCacheManagerTest {
         val cacheFile = requireNotNull(FreeCadCacheManager().createCacheFile(cacheRoot))
 
         assertTrue(cacheFile.canonicalPath.startsWith(cacheRoot.canonicalPath))
-        assertTrue(cacheFile.parentFile.name == "freecad-viewer")
+        assertTrue(requireNotNull(cacheFile.parentFile).name == "freecad-viewer")
         assertTrue(FreeCadCacheManager.isGeneratedCacheFileName(cacheFile.name))
     }
 }

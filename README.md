@@ -39,6 +39,15 @@ The debug APK is generated at:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
+How I Test using adb device
+```
+.\gradlew.bat assembleDebug                                                                                                    
+>> .\gradlew.bat installDebug                                               
+>> & $env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe shell am start -n com.freecadviewer/.MainActivity
+```
+
+For the local release checklist and release APK command, see [RELEASE.md](RELEASE.md). Release signing keys are not committed to this repository.
+
 ## Offline Privacy Promise
 
 The app does not declare `INTERNET` or `ACCESS_NETWORK_STATE` permissions. It does not include Firebase, analytics, crash reporting, ads, tracking, account login, or remote config.
