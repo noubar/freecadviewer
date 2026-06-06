@@ -10,11 +10,26 @@ class FreeCadCacheManager {
         private const val CacheFilePrefix = "freecad-"
         private const val CacheFileSuffix = ".fcstd"
         val OldFileAgeMillis: Long = TimeUnit.DAYS.toMillis(7)
+
+        fun generateCacheFileName(): String {
+            return "$CacheFilePrefix${UUID.randomUUID()}$CacheFileSuffix"
+        }
+
+        fun isGeneratedCacheFileName(fileName: String): Boolean {
+            if (!fileName.startsWith(CacheFilePrefix) || !fileName.endsWith(CacheFileSuffix)) {
+                return false
+            }
+
+            val id = fileName
+                .removePrefix(CacheFilePrefix)
+                .removeSuffix(CacheFileSuffix)
+            return runCatching { UUID.fromString(id) }.isSuccess
+        }
     }
 
     fun createCacheFile(cacheDir: File): File? {
         val viewerCacheDir = viewerCacheDir(cacheDir) ?: return null
-        return File(viewerCacheDir, "$CacheFilePrefix${UUID.randomUUID()}$CacheFileSuffix")
+        return File(viewerCacheDir, generateCacheFileName())
     }
 
     fun cachedFile(cacheDir: File, cachedFileName: String): File? {
@@ -84,17 +99,6 @@ class FreeCadCacheManager {
             deletedBytes = deletedBytes,
             failedFiles = failedFiles
         )
-    }
-
-    private fun isGeneratedCacheFileName(fileName: String): Boolean {
-        if (!fileName.startsWith(CacheFilePrefix) || !fileName.endsWith(CacheFileSuffix)) {
-            return false
-        }
-
-        val id = fileName
-            .removePrefix(CacheFilePrefix)
-            .removeSuffix(CacheFileSuffix)
-        return runCatching { UUID.fromString(id) }.isSuccess
     }
 
     private fun File.isInside(parent: File): Boolean {

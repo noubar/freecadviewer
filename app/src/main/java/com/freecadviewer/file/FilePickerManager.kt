@@ -8,7 +8,6 @@ import androidx.activity.compose.ManagedActivityResultLauncher
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.util.Locale
 
 class FilePickerManager(
     private val cacheManager: FreeCadCacheManager = FreeCadCacheManager()
@@ -33,9 +32,11 @@ class FilePickerManager(
         maxFileSizeBytes: Long = MaxFreeCadFileSizeBytes
     ): FileSelectionResult {
         val metadata = readMetadata(contentResolver, uri)
-        val displayName = metadata.displayName ?: uri.lastPathSegment.orEmpty()
+        val displayName = FreeCadFileNames.safeDisplayName(
+            metadata.displayName ?: uri.lastPathSegment.orEmpty()
+        )
 
-        if (!displayName.lowercase(Locale.US).endsWith(".fcstd")) {
+        if (!FreeCadFileNames.isSupportedFreeCadName(displayName)) {
             return FileSelectionResult.UnsupportedExtension
         }
 
