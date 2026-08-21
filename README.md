@@ -4,6 +4,12 @@ FreeCAD Viewer is an offline-first Android MVP for opening local FreeCAD `.FCStd
 
 The initial product scope is intentionally narrow: FreeCAD `.FCStd` files only. STEP, STL, OBJ, GLTF, and other formats are future additions, not part of this MVP.
 
+## Acknowledgements and Project Context
+
+Thank you to the creator and maintainers of [Online3DViewer](https://github.com/kovacsv/Online3DViewer), which this project is based on and uses as its bundled viewer.
+
+This project was created to test the capabilities of LLMs in creating new functional products. It therefore also includes the Codex sessions and planning chats used during development. Planning was done using ChatGPT, and coding was done using Codex.
+
 ## Requirements
 
 - Android Studio or Android SDK command-line tools
