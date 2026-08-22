@@ -8,7 +8,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.freecadviewer"
+        applicationId = "com.noubar.freecadviewer"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

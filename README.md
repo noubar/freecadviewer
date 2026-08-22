@@ -49,7 +49,7 @@ How I Test using adb device
 ```
 .\gradlew.bat assembleDebug                                                                                                    
 >> .\gradlew.bat installDebug                                               
->> & $env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe shell am start -n com.freecadviewer/.MainActivity
+>> & $env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe shell am start -n com.noubar.freecadviewer/com.freecadviewer.MainActivity
 ```
 
 For the local release checklist and release APK command, see [RELEASE.md](RELEASE.md). Release signing keys are not committed to this repository.
